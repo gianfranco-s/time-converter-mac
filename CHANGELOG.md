@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.0 - 2026-12-17
+
+### Added
+- A red line across the city strips marks the current time and moves while the popover is open.
+
+### Changed
+- Opening the popover selects the current time in the home city (was 14:00 on launch, then the
+  last selection).
+- "Now" uses the exact minute instead of rounding to 15 minutes.
+
 ## 1.1.0 - 2026-11-13
 
 ### Added

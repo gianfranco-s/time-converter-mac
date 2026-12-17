@@ -69,6 +69,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } else if popover.isShown {
             popover.performClose(nil)
         } else {
+            model.resetToNow()
             popover.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minY)
             NSApp.activate(ignoringOtherApps: true)
         }
@@ -142,7 +143,13 @@ final class Model: ObservableObject {
     func setNow() {
         let c = cal(ref).dateComponents([.hour, .minute], from: Date())
         let m = Double((c.hour ?? 0) * 60 + (c.minute ?? 0))
-        minutes = min(1425, (m / 15).rounded() * 15)
+        minutes = m
+    }
+
+    /// State on every open: the current time, expressed in the home city's clock.
+    func resetToNow() {
+        refID = nil
+        setNow()
     }
 
     /// Parses "14:30", "9:05", "1430", "930" or "14" into minutes since midnight.
@@ -345,8 +352,11 @@ struct CityRow: View {
             }
             .frame(width: 60, alignment: .trailing)
 
-            HStack(spacing: 1) {
-                ForEach(0..<24, id: \.self) { h in strip(h) }
+            // Redraws each minute so the "now" marker keeps moving while the popover is open.
+            TimelineView(.everyMinute) { context in
+                HStack(spacing: 1) {
+                    ForEach(0..<24, id: \.self) { h in strip(h, now: context.date) }
+                }
             }
 
             if !isHome {
@@ -392,7 +402,7 @@ struct CityRow: View {
     }
 
     @ViewBuilder
-    func strip(_ h: Int) -> some View {
+    func strip(_ h: Int, now: Date) -> some View {
         let d = m.refDate(minutes: Double(h) * 60)
         let c = m.cal(tz)
         let hr = c.component(.hour, from: d)
@@ -402,6 +412,9 @@ struct CityRow: View {
             : .gray.opacity(0.25)
         let selected = h == Int(m.minutes / 60)
         let newDay = hr == 0 && h > 0
+        // Columns are hours of the reference city's day, so locate "now" on that clock.
+        let nowParts = m.cal(m.ref).dateComponents([.hour, .minute], from: now)
+        let nowX: CGFloat? = h == nowParts.hour ? CGFloat(nowParts.minute ?? 0) / 60 * 20 : nil
         Text(label)
             .font(.system(size: 10).monospacedDigit())
             .frame(width: 20, height: 26)
@@ -412,6 +425,12 @@ struct CityRow: View {
                 // Day boundary: divider where this city's calendar date changes.
                 if newDay {
                     Rectangle().fill(Color.primary.opacity(0.7)).frame(width: 2)
+                }
+            }
+            .overlay(alignment: .leading) {
+                // Current time: a red line, placed within the hour by the minute.
+                if let x = nowX {
+                    Rectangle().fill(Color.red).frame(width: 2).offset(x: x - 1)
                 }
             }
             .contentShape(Rectangle())
