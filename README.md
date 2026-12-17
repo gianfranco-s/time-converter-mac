@@ -53,7 +53,7 @@ The app is not notarized, so on another Mac you must right-click → Open the fi
 
 - Click an hour in any city's strip to select that time; click the time in the header to type one.
 - Click the city name in the header to choose which city the time refers to.
-- The red line in each strip marks the current time. Opening the popover selects the current
+- The blue line in each strip marks the current time. Opening the popover selects the current
   time in your home city; **Now** returns to the current time after picking another.
 - House button sets a city as home (always first); drag the ≡ handle to reorder; **+** adds a city.
 - Right-click the menu bar icon to quit.

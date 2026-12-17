@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.1 - 2026-12-17
+
+### Changed
+- The current-time marker is blue instead of red.
+
+### Fixed
+- Selecting an hour could take two clicks.
+
 ## 1.2.0 - 2026-12-17
 
 ### Added

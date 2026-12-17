@@ -86,6 +86,10 @@ final class Model: ObservableObject {
     var rowStep: CGFloat = 44   // measured row height + spacing, used for drag reordering
     @Published var minutes: Double = 14 * 60   // chosen HOME time, minutes since midnight
 
+    /// Current time for the "now" marker; changes once a minute.
+    @Published var now = Date()
+    private var clock: Timer?
+
     private let utc: Calendar = {
         var c = Calendar(identifier: .gregorian)
         c.timeZone = TimeZone(secondsFromGMT: 0)!
@@ -97,6 +101,14 @@ final class Model: ObservableObject {
             ?? ["America/New_York", "Europe/London"]
         homeID = UserDefaults.standard.string(forKey: "homeID") ?? TimeZone.current.identifier
         zoneIDs.removeAll { $0 == homeID }
+        clock = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            guard let self else { return }
+            let date = Date()
+            // Publish only on a new minute, to avoid redrawing every second.
+            if Int(date.timeIntervalSince1970 / 60) != Int(self.now.timeIntervalSince1970 / 60) {
+                self.now = date
+            }
+        }
     }
 
     var home: TimeZone { TimeZone(identifier: homeID) ?? .current }
@@ -148,6 +160,7 @@ final class Model: ObservableObject {
 
     /// State on every open: the current time, expressed in the home city's clock.
     func resetToNow() {
+        now = Date()
         refID = nil
         setNow()
     }
@@ -352,11 +365,8 @@ struct CityRow: View {
             }
             .frame(width: 60, alignment: .trailing)
 
-            // Redraws each minute so the "now" marker keeps moving while the popover is open.
-            TimelineView(.everyMinute) { context in
-                HStack(spacing: 1) {
-                    ForEach(0..<24, id: \.self) { h in strip(h, now: context.date) }
-                }
+            HStack(spacing: 1) {
+                ForEach(0..<24, id: \.self) { h in strip(h) }
             }
 
             if !isHome {
@@ -402,7 +412,7 @@ struct CityRow: View {
     }
 
     @ViewBuilder
-    func strip(_ h: Int, now: Date) -> some View {
+    func strip(_ h: Int) -> some View {
         let d = m.refDate(minutes: Double(h) * 60)
         let c = m.cal(tz)
         let hr = c.component(.hour, from: d)
@@ -413,7 +423,7 @@ struct CityRow: View {
         let selected = h == Int(m.minutes / 60)
         let newDay = hr == 0 && h > 0
         // Columns are hours of the reference city's day, so locate "now" on that clock.
-        let nowParts = m.cal(m.ref).dateComponents([.hour, .minute], from: now)
+        let nowParts = m.cal(m.ref).dateComponents([.hour, .minute], from: m.now)
         let nowX: CGFloat? = h == nowParts.hour ? CGFloat(nowParts.minute ?? 0) / 60 * 20 : nil
         Text(label)
             .font(.system(size: 10).monospacedDigit())
@@ -428,9 +438,9 @@ struct CityRow: View {
                 }
             }
             .overlay(alignment: .leading) {
-                // Current time: a red line, placed within the hour by the minute.
+                // Current time: a blue line, placed within the hour by the minute.
                 if let x = nowX {
-                    Rectangle().fill(Color.red).frame(width: 2).offset(x: x - 1)
+                    Rectangle().fill(Color.blue).frame(width: 2).offset(x: x - 1)
                 }
             }
             .contentShape(Rectangle())
