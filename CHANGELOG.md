@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0 - 2026-12-28
+
+### Added
+- Unit converter row: °C ⇄ °F and in ⇄ cm, two-way, cleared each time the popover opens.
+
 ## 1.2.1 - 2026-12-17
 
 ### Changed

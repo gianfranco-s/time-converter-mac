@@ -86,6 +86,12 @@ final class Model: ObservableObject {
     var rowStep: CGFloat = 44   // measured row height + spacing, used for drag reordering
     @Published var minutes: Double = 14 * 60   // chosen HOME time, minutes since midnight
 
+    /// Unit converter fields (text as typed). Cleared each time the popover opens.
+    @Published var celsius = ""
+    @Published var fahrenheit = ""
+    @Published var inches = ""
+    @Published var centimeters = ""
+
     /// Current time for the "now" marker; changes once a minute.
     @Published var now = Date()
     private var clock: Timer?
@@ -163,6 +169,7 @@ final class Model: ObservableObject {
         now = Date()
         refID = nil
         setNow()
+        celsius = ""; fahrenheit = ""; inches = ""; centimeters = ""
     }
 
     /// Parses "14:30", "9:05", "1430", "930" or "14" into minutes since midnight.
@@ -178,6 +185,24 @@ final class Model: ObservableObject {
         }
         guard let hh = h, (0..<24).contains(hh), (0..<60).contains(mi) else { return nil }
         return Double(hh * 60 + mi)
+    }
+
+    /// Parses a typed number, accepting "," as the decimal separator.
+    static func parseNumber(_ text: String) -> Double? {
+        Double(text.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: "."))
+    }
+
+    /// Formats a converted value: up to 2 decimals, no trailing zeros.
+    static func formatNumber(_ v: Double) -> String {
+        var s = String(format: "%.2f", v)
+        while s.hasSuffix("0") { s.removeLast() }
+        if s.hasSuffix(".") { s.removeLast() }
+        return s == "-0" ? "0" : s
+    }
+
+    /// Two-way conversion: editing one side fills the other (blank if not a number).
+    func convert(_ text: String, _ f: (Double) -> Double) -> String {
+        Model.parseNumber(text).map { Model.formatNumber(f($0)) } ?? ""
     }
 
     func cal(_ tz: TimeZone) -> Calendar {
@@ -238,6 +263,29 @@ struct ContentView: View {
             .filter { $0.lowercased().replacingOccurrences(of: "_", with: " ").contains(q) }
             .filter { !m.zoneIDs.contains($0) && $0 != m.homeID }
             .prefix(6).map { $0 }
+    }
+
+    /// A pair of linked fields: typing in either one updates the other.
+    @ViewBuilder
+    func converter(_ left: Binding<String>, _ leftUnit: String,
+                   _ right: Binding<String>, _ rightUnit: String,
+                   toRight: @escaping (Double) -> Double,
+                   toLeft: @escaping (Double) -> Double) -> some View {
+        HStack(spacing: 4) {
+            TextField("0", text: Binding(get: { left.wrappedValue }, set: {
+                left.wrappedValue = $0
+                right.wrappedValue = m.convert($0, toRight)
+            }))
+            .textFieldStyle(.roundedBorder).frame(width: 70).multilineTextAlignment(.trailing)
+            Text(leftUnit).foregroundStyle(.secondary)
+            Text("=").foregroundStyle(.secondary)
+            TextField("0", text: Binding(get: { right.wrappedValue }, set: {
+                right.wrappedValue = $0
+                left.wrappedValue = m.convert($0, toLeft)
+            }))
+            .textFieldStyle(.roundedBorder).frame(width: 70).multilineTextAlignment(.trailing)
+            Text(rightUnit).foregroundStyle(.secondary)
+        }
     }
 
     var body: some View {
@@ -306,6 +354,16 @@ struct ContentView: View {
                 if let tz = TimeZone(identifier: id) {
                     CityRow(tz: tz, isHome: false)
                 }
+            }
+
+            Divider()
+            HStack(spacing: 8) {
+                converter($m.celsius, "°C", $m.fahrenheit, "°F",
+                          toRight: { $0 * 9 / 5 + 32 }, toLeft: { ($0 - 32) * 5 / 9 })
+                Spacer().frame(width: 20)
+                converter($m.inches, "in", $m.centimeters, "cm",
+                          toRight: { $0 * 2.54 }, toLeft: { $0 / 2.54 })
+                Spacer()
             }
 
             if adding {

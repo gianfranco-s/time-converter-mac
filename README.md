@@ -55,6 +55,8 @@ The app is not notarized, so on another Mac you must right-click → Open the fi
 - Click the city name in the header to choose which city the time refers to.
 - The blue line in each strip marks the current time. Opening the popover selects the current
   time in your home city; **Now** returns to the current time after picking another.
+- The bottom row converts °C ⇄ °F and in ⇄ cm: type in either field and the other updates.
+  It clears each time the popover opens.
 - House button sets a city as home (always first); drag the ≡ handle to reorder; **+** adds a city.
 - Right-click the menu bar icon to quit.
 
